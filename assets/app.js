@@ -194,6 +194,10 @@
       sub: "Le plan clair pour bien démarrer — PDF", href: "index.html", ext: false
     });
     items.push({
+      cls: "", emoji: "📚", title: "5 guides PDF gratuits",
+      sub: "Overthinking, focus, confiance, dark fantasy, argent", href: "offers/", ext: false
+    });
+    items.push({
       cls: "", emoji: "🛍️", title: "La boutique",
       sub: "Guides, packs et outils — Payhip", href: S.storeUrl, ext: true
     });
