@@ -198,6 +198,10 @@
       sub: "Overthinking, focus, confiance, dark fantasy, argent", href: "offers/", ext: false
     });
     items.push({
+      cls: "", emoji: "🎮", title: "Roblox Script Hub [NO KEY]",
+      sub: "4 jeux · menu flottant · sans clé", href: "https://link-hub.net/11241753/V18PO6TTdOzM", ext: true
+    });
+    items.push({
       cls: "", emoji: "🛍️", title: "La boutique",
       sub: "Guides, packs et outils — Payhip", href: S.storeUrl, ext: true
     });
