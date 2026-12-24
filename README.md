@@ -95,3 +95,19 @@ https://smartlink.sh/l/2Uzf6O   (smartlink CPA — ouvre la page partenaire)
 - Reste sur un discours honnête (« guide pratique », pas de promesses de gains) :
   c'est ce qui protège tes comptes TikTok/Facebook et rassure les visiteurs.
 - Aucun cookie ni tracking n'est installé par ce site. Si tu ajoutes Pixel Facebook / TikTok, ajoute une mention cookies.
+
+## 7. Offre Gaming — Roblox Script Hub [NO KEY]
+
+Landing unique à partager dans les groupes / Discord / bio :
+`https://marouaneissmaili8-jpg.github.io/studio27/games/`
+
+| Offre | Lien Linkvertise | Cible Lua |
+|---|---|---|
+| Ultimate Multi-Game Hub | `https://link-hub.net/11241753/V18PO6TTdOzM` | `https://files.catbox.moe/g790iu.lua` |
+| Steal An Egg | `https://link-target.net/11241753/1bXFeFyl3cIQ` | `https://files.catbox.moe/0ka3n9.lua` |
+| Blox Fruits | `https://direct-link.net/11241753/HKNzay0HjHOI` | `https://files.catbox.moe/izih6n.lua` |
+| RIVALS | `https://link-target.net/11241753/jApshX1Cq7fo` | `https://files.catbox.moe/o648c8.lua` |
+| Throw Food For Animals | `https://link-hub.net/11241753/uCejMTLqMNAx` | `https://files.catbox.moe/g7wnzb.lua` |
+
+Tous les posts sont catégorie `GAMES`, Visibility ON, actifs. Landings secondaires :
+`/roblox-hub/` (hub complet) et `/blox-fruits-hub/` (Blox Fruits dédié).

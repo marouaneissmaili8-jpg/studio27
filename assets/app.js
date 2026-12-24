@@ -199,7 +199,7 @@
     });
     items.push({
       cls: "", emoji: "🎮", title: "Roblox Script Hub [NO KEY]",
-      sub: "4 jeux · menu flottant · sans clé", href: "https://link-hub.net/11241753/V18PO6TTdOzM", ext: true
+      sub: "5 liens · 4 jeux · sans clé", href: "games/", ext: false
     });
     items.push({
       cls: "", emoji: "🛍️", title: "La boutique",
