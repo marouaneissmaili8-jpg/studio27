@@ -1,0 +1,101 @@
+# Surveille uniquement la disponibilité HTTP des liens publics (1 GET/jour/URL).
+# Aucun clic publicitaire, aucun clic Linkvertise, aucune tentative de contournement.
+name: CPA Health Check (cloud)
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # tous les jours à 18:00 UTC, même PC éteint
+  workflow_dispatch: # déclenchement manuel depuis l'onglet Actions
+
+permissions:
+  contents: write # uniquement pour committer STATUS.md
+
+concurrency:
+  group: cpa-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Vérification HTTP et génération de STATUS.md
+        shell: bash
+        run: |
+          set -u
+          DATE_UTC="$(date -u '+%Y-%m-%d à %H:%M UTC')"
+
+          # Format : "Catégorie|URL" — 1 seule requête GET par URL.
+          ENTRIES=(
+            "Landing|https://marouaneissmaili8-jpg.github.io/studio27/games/"
+            "Page|https://marouaneissmaili8-jpg.github.io/studio27/roblox-hub/"
+            "Page|https://marouaneissmaili8-jpg.github.io/studio27/blox-fruits-hub/"
+            "Page|https://marouaneissmaili8-jpg.github.io/studio27/links.html"
+            "Linkvertise|https://link-hub.net/11241753/V18PO6TTdOzM"
+            "Linkvertise|https://link-target.net/11241753/1bXFeFyl3cIQ"
+            "Linkvertise|https://direct-link.net/11241753/HKNzay0HjHOI"
+            "Linkvertise|https://link-target.net/11241753/jApshX1Cq7fo"
+            "Linkvertise|https://link-hub.net/11241753/uCejMTLqMNAx"
+            "Script Lua|https://files.catbox.moe/g790iu.lua"
+            "Script Lua|https://files.catbox.moe/0ka3n9.lua"
+            "Script Lua|https://files.catbox.moe/izih6n.lua"
+            "Script Lua|https://files.catbox.moe/o648c8.lua"
+            "Script Lua|https://files.catbox.moe/g7wnzb.lua"
+          )
+
+          ROWS=""
+          TOTAL=0
+          OK=0
+          KO=0
+
+          for entry in "${ENTRIES[@]}"; do
+            label="${entry%%|*}"
+            url="${entry#*|}"
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -L --max-time 20 "$url" 2>/dev/null)" || code="000"
+            case "$code" in
+              2[0-9][0-9]) state="OK"; OK=$((OK + 1)) ;;
+              *)           state="KO"; KO=$((KO + 1)) ;;
+            esac
+            TOTAL=$((TOTAL + 1))
+            ROWS="${ROWS}| ${label} | ${url} | ${code} | ${state} |
+          "
+          done
+
+          cat > STATUS.md <<EOF
+          # 🩺 CPA Health Check — Studio 27
+
+          - Dernière vérification : ${DATE_UTC}
+          - Fréquence : quotidienne à 18:00 UTC (automatique, PC éteint) + déclenchement manuel
+          - Méthode : 1 requête HTTP GET par URL (\`curl -L --max-time 20\`), sans clic publicitaire ni contournement.
+          - Un code \`000\` signifie une erreur réseau / timeout depuis GitHub Actions, pas forcément un lien cassé pour un visiteur.
+
+          ## Résumé
+
+          | Total | OK | KO |
+          |---:|---:|---:|
+          | ${TOTAL} | ${OK} | ${KO} |
+
+          ## Détail des URLs
+
+          | Catégorie | URL | Code HTTP | État |
+          |---|---|---:|---|
+          ${ROWS}
+          EOF
+
+          echo "Vérification terminée : ${OK} OK / ${KO} KO sur ${TOTAL} URLs."
+
+      - name: Commit & push uniquement si STATUS.md a changé
+        shell: bash
+        run: |
+          if [ -z "$(git status --porcelain -- STATUS.md)" ]; then
+            echo "STATUS.md est inchangé : aucun commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add STATUS.md
+          git commit -m "chore: mise à jour du statut CPA ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push

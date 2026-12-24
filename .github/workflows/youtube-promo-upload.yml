@@ -1,0 +1,193 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# PRÉPARATION DU TOKEN OAUTH — CHAÎNE GAMING DÉDIÉE (une seule fois, ~5 min)
+# Ce workflow n'utilise QUE le secret YOUTUBE_GAMING_TOKEN_JSON : il ne touche
+# PAS aux 3 chaînes ambience (leurs tokens restent ailleurs, intacts).
+#
+# 1. Google Cloud Console > APIs & Services > Bibliothèque : activer
+#    « YouTube Data API v3 » sur un projet dédié.
+# 2. Écran de consentement OAuth : type Externe, en « Test » (ajoute ton compte
+#    Google comme utilisateur test) ; portée UNIQUEMENT :
+#      https://www.googleapis.com/auth/youtube.upload
+# 3. Identifiants > Créer un identifiant > ID client OAuth > Application de bureau
+#    > télécharger client_secret.json (ne jamais le committer).
+# 4. Sur ton PC, dans un venv : pip install google-auth google-auth-oauthlib
+#    puis générer le JSON d'utilisateur autorisé :
+#
+#      from google_auth_oauthlib.flow import InstalledAppFlow
+#      import json
+#      SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+#      flow = InstalledAppFlow.from_client_secrets_file("client_secret.json", SCOPES)
+#      creds = flow.run_local_server(port=0, prompt="consent")
+#      with open("youtube_gaming_token.json", "w") as f:
+#          json.dump({"token": creds.token, "refresh_token": creds.refresh_token,
+#                     "client_id": creds.client_id, "client_secret": creds.client_secret,
+#                     "token_uri": creds.token_uri}, f, indent=2)
+#
+#    Connecte-toi avec le compte Google de la chaîne GAMING (pas les ambience).
+# 5. GitHub > dépôt studio27 > Settings > Secrets and variables > Actions >
+#    New repository secret :
+#      Nom  : YOUTUBE_GAMING_TOKEN_JSON
+#      Valeur : contenu exact de youtube_gaming_token.json (JSON complet).
+# 6. Onglet Actions > « YouTube Promo Upload (cloud) » > Run workflow >
+#    renseigner title / description / video_path. La vidéo reste privée ou
+#    non-listée ; passe-la en publique uniquement depuis YouTube Studio quand
+#    tu es prêt. Ne colle jamais le token dans un fichier du dépôt.
+# ─────────────────────────────────────────────────────────────────────────────
+name: YouTube Promo Upload (cloud)
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_path:
+        description: 'Chemin de la vidéo dans le dépôt (ne pas committer de gros fichiers)'
+        required: true
+        default: 'videos/youtube_16x9.mp4'
+        type: string
+      title:
+        description: 'Titre de la vidéo YouTube'
+        required: true
+        default: '[NO KEY] Ultimate Roblox Script Hub — 4 jeux, 5 liens'
+        type: string
+      description:
+        description: 'Description (le lien de la landing sera ajouté s''il manque)'
+        required: true
+        default: |
+          4 jeux · 5 liens · 0 clé 🔥 Le hub Roblox complet est ici 👇
+          https://marouaneissmaili8-jpg.github.io/studio27/games/
+
+          Steal An Egg · Blox Fruits · RIVALS · Throw Food For Animals
+          Loaders copiables en 1 clic + menu flottant déplaçable.
+          Scripts Lua de démo, à utiliser sous ta propre responsabilité.
+          #roblox #bloxfruits #rivals #robloxscripts #gaming
+        type: string
+      privacy_status:
+        description: 'Visibilité à la publication'
+        required: true
+        default: 'unlisted'
+        type: choice
+        options:
+          - unlisted
+          - private
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-promo-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Vérification du secret OAuth gaming
+        env:
+          TOKEN_JSON: ${{ secrets.YOUTUBE_GAMING_TOKEN_JSON }}
+        shell: bash
+        run: |
+          if [ -z "${TOKEN_JSON}" ]; then
+            echo "::notice::Secret YOUTUBE_GAMING_TOKEN_JSON absent : upload YouTube ignoré proprement."
+            echo "Voir l'en-tête de ce fichier pour générer le token OAuth (scope youtube.upload) d'une chaîne gaming dédiée,"
+            echo "puis l'ajouter dans Settings > Secrets and variables > Actions."
+            echo "Les 3 chaînes ambience ne sont pas modifiées."
+            exit 0
+          fi
+          echo "Secret YOUTUBE_GAMING_TOKEN_JSON présent."
+          echo "has_token=true" >> "$GITHUB_OUTPUT"
+        id: secret
+
+      - name: Installation des dépendances officielles Google
+        if: steps.secret.outputs.has_token == 'true'
+        shell: bash
+        run: python3 -m pip install --quiet --disable-pip-version-check google-api-python-client google-auth
+
+      - name: Upload via YouTube Data API v3
+        if: steps.secret.outputs.has_token == 'true'
+        env:
+          YOUTUBE_GAMING_TOKEN_JSON: ${{ secrets.YOUTUBE_GAMING_TOKEN_JSON }}
+          VIDEO_PATH: ${{ inputs.video_path }}
+          VIDEO_TITLE: ${{ inputs.title }}
+          VIDEO_DESCRIPTION: ${{ inputs.description }}
+          VIDEO_PRIVACY: ${{ inputs.privacy_status }}
+          LANDING_URL: 'https://marouaneissmaili8-jpg.github.io/studio27/games/'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.errors import HttpError
+          from googleapiclient.http import MediaFileUpload
+
+          raw = os.environ.get("YOUTUBE_GAMING_TOKEN_JSON", "").strip()
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError as exc:
+              sys.exit(f"Erreur : YOUTUBE_GAMING_TOKEN_JSON n'est pas un JSON valide ({exc}).")
+
+          required = ("token", "refresh_token", "client_id", "client_secret", "token_uri")
+          missing = [k for k in required if not data.get(k)]
+          if missing:
+              sys.exit(f"Erreur : champs manquants dans le token OAuth : {', '.join(missing)}.")
+
+          video_path = os.environ["VIDEO_PATH"].strip()
+          if not os.path.isfile(video_path):
+              sys.exit(
+                  f"Erreur : vidéo introuvable dans le dépôt : {video_path}\n"
+                  "Ajoute le fichier (ou utilise Git LFS / un fichier < 50 Mo) avant de relancer le workflow."
+              )
+
+          description = os.environ["VIDEO_DESCRIPTION"].strip()
+          landing = os.environ["LANDING_URL"]
+          if landing not in description:
+              description = (description + "\n\n" if description else "") + landing
+
+          privacy = os.environ["VIDEO_PRIVACY"].strip()
+          if privacy not in ("private", "unlisted"):
+              sys.exit("Erreur : privacy_status doit valoir 'private' ou 'unlisted'.")
+
+          creds = Credentials(
+              token=data["token"],
+              refresh_token=data["refresh_token"],
+              token_uri=data["token_uri"],
+              client_id=data["client_id"],
+              client_secret=data["client_secret"],
+              scopes=["https://www.googleapis.com/auth/youtube.upload"],
+          )
+          youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+
+          body = {
+              "snippet": {
+                  "title": os.environ["VIDEO_TITLE"].strip(),
+                  "description": description,
+                  "categoryId": "20",  # Gaming
+              },
+              "status": {"privacyStatus": privacy, "embeddable": True, "selfDeclaredMadeForKids": False},
+          }
+          media = MediaFileUpload(video_path, mimetype="video/mp4", resumable=True, chunksize=4 * 1024 * 1024)
+          try:
+              request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+              response = None
+              while response is None:
+                  status, response = request.next_chunk()
+                  if status:
+                      print(f"Upload : {int(status.progress() * 100)} %")
+          except HttpError as exc:
+              code = exc.resp.status if exc.resp else "?"
+              if code in (400, 401, 403):
+                  sys.exit(
+                      f"Erreur YouTube API v3 ({code}) : {exc}\n"
+                      "Vérifie que YouTube Data API v3 est activée, que le scope youtube.upload est autorisé,"
+                      " que le compte de la chaîne gaming est bien utilisateur test, et que le refresh_token est valide."
+                  )
+              raise
+
+          print(f"Vidéo uploadée avec succès : https://www.youtube.com/watch?v={response['id']} (visibilité : {privacy})")
+          PY
