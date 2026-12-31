@@ -1,6 +1,6 @@
 # 🩺 CPA Health Check — Studio 27
 
-- Dernière vérification : 2026-12-30 à 23:32 UTC
+- Dernière vérification : 2026-12-31 à 23:00 UTC
 - Fréquence : quotidienne à 18:00 UTC (automatique, PC éteint) + déclenchement manuel
 - Méthode : 1 requête HTTP GET par URL (`curl -L --max-time 20`), sans clic publicitaire ni contournement.
 - Un code `000` signifie une erreur réseau / timeout depuis GitHub Actions, pas forcément un lien cassé pour un visiteur.
